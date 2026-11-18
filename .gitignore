@@ -1,0 +1,15 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Project (data lives in ~/Developer/datasets/machine-learning-project)
+data/
+.DS_Store
+.ipynb_checkpoints/
