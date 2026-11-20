@@ -130,7 +130,8 @@ def classifier_zoo(columns) -> dict[str, object]:
     return {
         "LogReg L1/L2 (tuned)": _tuned(
             Pipeline([("prep", P()), ("clf", LogisticRegression(
-                solver="saga", max_iter=5000, class_weight=bal, random_state=SEED))]),
+                # weak L1 (C=1) needs >5000 saga iterations on some physio folds
+                solver="saga", max_iter=20000, class_weight=bal, random_state=SEED))]),
             {"clf__C": [0.01, 0.1, 1.0], "clf__l1_ratio": [0.0, 1.0]}),  # pure L2 vs. pure L1
         "MI top-k + LogReg (tuned)": _tuned(
             Pipeline([("prep", P()), ("sel", SelectKBest(_mi)),
