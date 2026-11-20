@@ -11,6 +11,8 @@ ablation     best model per target on each sensor alone
 
 from __future__ import annotations
 
+import builtins
+import os
 import time
 import warnings
 from collections import Counter
@@ -165,9 +167,23 @@ def stage_ablation(calibration: str, level: str, best: dict[str, str]) -> pd.Dat
     return _save(rows, "ablation")
 
 
+_QUIET = ("UserWarning", "RuntimeWarning", "FutureWarning")
+
+
+def _silence_warnings() -> None:
+    """Silence known-harmless warnings here *and* in joblib worker processes.
+
+    filterwarnings only affects this process; LOSO folds run in loky workers,
+    which inherit PYTHONWARNINGS from the environment instead. FutureWarning
+    covers sklearn 1.9's SVC(probability=True) deprecation (still works until 1.11).
+    """
+    for name in _QUIET:
+        warnings.filterwarnings("ignore", category=getattr(builtins, name))
+    os.environ["PYTHONWARNINGS"] = ",".join(f"ignore::{name}" for name in _QUIET)
+
+
 def run(stage: str, calibration: str = "rest_ref", level: str = "task", best: dict | None = None):
-    warnings.filterwarnings("ignore", category=UserWarning)
-    warnings.filterwarnings("ignore", category=RuntimeWarning)
+    _silence_warnings()
     if stage == "calibration":
         return stage_calibration()
     if stage == "models":
