@@ -1,0 +1,47 @@
+import numpy as np
+import pandas as pd
+
+from machine_learning_project.improvements import (
+    rest_reference,
+    subject_zscore,
+    to_task_level,
+)
+from machine_learning_project.load import Dataset
+
+
+def _toy():
+    meta = pd.DataFrame({
+        "ID": [1, 1, 1, 1, 2, 2, 2, 2],
+        "Class": ["rest", "rest", "mat", "mat", "rest", "rest", "mat", "mat"],
+        "Repetition": [0] * 8,
+        "Window": [0, 1, 0, 1, 0, 1, 0, 1],
+        "Day": [1] * 8,
+        "STAI_class": [0, 0, 2, 2, 0, 0, 2, 2],
+    })
+    # subject 2 has a +100 offset on everything
+    X = pd.DataFrame({"hr": [60.0, 62, 70, 72, 160, 162, 170, 172]})
+    return X, meta
+
+
+def test_subject_zscore_removes_offset():
+    X, meta = _toy()
+    Z = subject_zscore(X, meta.ID)
+    assert np.allclose(Z.hr[:4].to_numpy(), Z.hr[4:].to_numpy())
+    assert np.allclose(Z.groupby(meta.ID).mean().hr, 0)
+
+
+def test_rest_reference_centres_on_rest():
+    X, meta = _toy()
+    R = rest_reference(X, meta)
+    assert np.allclose(R.hr[:4].to_numpy(), R.hr[4:].to_numpy())
+    assert np.allclose(R[meta.Class == "rest"].groupby(meta.ID[meta.Class == "rest"]).mean().hr, 0)
+    assert (R[meta.Class == "mat"].hr > 0).all()
+
+
+def test_task_level_one_row_per_task():
+    X, meta = _toy()
+    T = to_task_level(Dataset(X=X, meta=meta))
+    assert len(T.X) == 4 and len(T.meta) == 4
+    assert T.X.hr.tolist() == [61.0, 71.0, 161.0, 171.0]
+    assert T.meta.n_windows.tolist() == [2, 2, 2, 2]
+    assert "Window" not in T.meta
