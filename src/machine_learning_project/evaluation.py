@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 import pandas as pd
@@ -17,6 +18,7 @@ from sklearn.metrics import (
     root_mean_squared_error,
 )
 from sklearn.model_selection import LeaveOneGroupOut
+from sklearn.model_selection._search import BaseSearchCV
 
 LABELS = [0, 1, 2]
 
@@ -26,22 +28,29 @@ class LosoResult:
     per_subject: pd.DataFrame  # one row per held-out subject
     oof: pd.DataFrame  # out-of-fold predictions, one row per window
     pooled: dict  # metrics on all out-of-fold predictions together
+    params: list = field(default_factory=list)  # best hyperparameters per fold (tuned models)
 
 
-def _fit_predict(model, X, y, train, test):
-    m = clone(model).fit(X.iloc[train], y[train])
+def _fit_predict(model, X, y, train, test, groups, labels):
+    m = clone(model)
+    if isinstance(m, BaseSearchCV):  # tune on the training subjects only, split by subject
+        m.fit(X.iloc[train], y[train], groups=groups[train])
+        params = m.best_params_
+    else:
+        m.fit(X.iloc[train], y[train])
+        params = None
     pred = m.predict(X.iloc[test])
     proba = None
     if is_classifier(m) and hasattr(m, "predict_proba"):
         p = m.predict_proba(X.iloc[test])
-        proba = np.zeros((len(test), len(LABELS)))
+        proba = np.zeros((len(test), len(labels)))
         for j, c in enumerate(m.classes_):  # a fold may lack a class
-            proba[:, LABELS.index(c)] = p[:, j]
-    return test, pred, proba
+            proba[:, labels.index(c)] = p[:, j]
+    return test, pred, proba, params
 
 
-def clf_metrics(y, pred) -> dict:
-    kw = {"labels": LABELS, "average": "macro", "zero_division": 0}
+def clf_metrics(y, pred, labels=LABELS) -> dict:
+    kw = {"labels": labels, "average": "macro", "zero_division": 0}
     return {
         "f1": f1_score(y, pred, **kw),
         "precision": precision_score(y, pred, **kw),
@@ -68,8 +77,9 @@ def task_level(oof: pd.DataFrame, classifier: bool) -> pd.DataFrame:
     out = g.agg(subject=("subject", "first"), y=("y", "first"))
     if not classifier:
         out["pred"] = g["pred"].mean()
-    elif "p0" in oof:
-        out["pred"] = g[["p0", "p1", "p2"]].mean().to_numpy().argmax(axis=1)
+    elif "p0" in oof:  # columns p0..pK-1 follow the sorted labels 0..K-1
+        pcols = [c for c in oof.columns if c[0] == "p" and c[1:].isdigit()]
+        out["pred"] = g[pcols].mean().to_numpy().argmax(axis=1)
     else:
         out["pred"] = g["pred"].agg(lambda s: s.mode().iloc[0])
     return out.reset_index()
@@ -84,22 +94,26 @@ def run_loso(model, X: pd.DataFrame, y, groups, task_ids, n_jobs: int = -1) -> L
     for train, test in folds:  # guard: no subject on both sides
         assert not set(groups[train]) & set(groups[test])
 
+    labels = sorted(np.unique(y).tolist()) if classifier else []
     results = Parallel(n_jobs=n_jobs)(
-        delayed(_fit_predict)(model, X, y, tr, te) for tr, te in folds
+        delayed(_fit_predict)(model, X, y, tr, te, groups, labels) for tr, te in folds
     )
     pred = np.empty(len(y), dtype=float)
-    proba = np.full((len(y), len(LABELS)), np.nan)
-    for test, p, pr in results:
+    proba = np.full((len(y), max(len(labels), 1)), np.nan)
+    params = []
+    for test, p, pr, best in results:
         pred[test] = p
         if pr is not None:
             proba[test] = pr
+        if best is not None:
+            params.append(best)
 
     oof = pd.DataFrame({"subject": groups, "task": task_ids, "y": y, "pred": pred})
     if classifier:
         oof["pred"] = oof["pred"].astype(int)
         if not np.isnan(proba).all():
-            oof[["p0", "p1", "p2"]] = proba
-    metric = clf_metrics if classifier else reg_metrics
+            oof[[f"p{k}" for k in range(len(labels))]] = proba
+    metric = partial(clf_metrics, labels=labels) if classifier else reg_metrics
     tasks = task_level(oof, classifier)
 
     rows = []
@@ -110,7 +124,7 @@ def run_loso(model, X: pd.DataFrame, y, groups, task_ids, n_jobs: int = -1) -> L
         row |= {f"task_{k}": v for k, v in metric(t.y, t.pred).items()}
         rows.append(row)
     pooled = metric(oof.y, oof.pred) | {f"task_{k}": v for k, v in metric(tasks.y, tasks.pred).items()}
-    return LosoResult(pd.DataFrame(rows), oof, pooled)
+    return LosoResult(pd.DataFrame(rows), oof, pooled, params)
 
 
 def bootstrap_ci(values, n: int = 2000, alpha: float = 0.05, seed: int = 42) -> tuple[float, float]:
