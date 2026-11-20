@@ -8,10 +8,31 @@ held-out subject's labels are never used.
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import partial
 
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.decomposition import PCA
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.ensemble import (
+    ExtraTreesClassifier,
+    HistGradientBoostingClassifier,
+    RandomForestClassifier,
+    RandomForestRegressor,
+)
+from sklearn.feature_selection import SelectKBest, mutual_info_classif
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import ElasticNet, LogisticRegression, Ridge
+from sklearn.model_selection import GridSearchCV, GroupKFold
+from sklearn.naive_bayes import GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.pipeline import Pipeline, make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
+from . import schema
+from .config import SEED
 from .load import Dataset
 
 CALIBRATIONS = ("global", "subject_z", "rest_ref")
@@ -60,3 +81,100 @@ def to_task_level(ds: Dataset) -> Dataset:
     meta = g.first().loc[X.index].assign(n_windows=g.size().loc[X.index].to_numpy())
     return Dataset(X=X.reset_index(drop=True),
                    meta=meta.reset_index(drop=True).drop(columns="Window"))
+
+
+# ---------------------------------------------------------------- pipelines
+
+
+def preprocess(columns, reducer: str = "none") -> ColumnTransformer:
+    """Per-modality median-impute -> scale (-> PCA keeping 85% variance).
+
+    Physio and EEG get separate branches, so PCA summarizes each sensor family
+    on its own. Everything is refit inside each training fold.
+    """
+    branches = []
+    for mod in ("physio", "eeg"):
+        cols = schema.feature_columns(columns, mod)
+        if not cols:
+            continue
+        steps = [SimpleImputer(strategy="median"), StandardScaler()]
+        if reducer == "pca":
+            steps.append(PCA(n_components=0.85, svd_solver="full", random_state=SEED))
+        branches.append((mod, make_pipeline(*steps), cols))
+    return ColumnTransformer(branches, remainder="drop")
+
+
+def _mi(X, y):
+    return mutual_info_classif(X, y, random_state=SEED)
+
+
+def _tuned(pipe: Pipeline, grid: dict, scoring: str = "f1_macro") -> GridSearchCV:
+    """Grid search with an inner 5-fold split *by subject*; run_loso passes the groups."""
+    return GridSearchCV(pipe, grid, cv=GroupKFold(n_splits=5), scoring=scoring, n_jobs=1)
+
+
+def simple_models(columns) -> dict[str, Pipeline]:
+    """Untuned reference pair used to compare calibration and unit-of-analysis choices."""
+    return {
+        "LogReg": Pipeline([("prep", preprocess(columns)), ("clf", LogisticRegression(
+            max_iter=3000, class_weight="balanced"))]),
+        "RandomForest": Pipeline([("prep", preprocess(columns)), ("clf", RandomForestClassifier(
+            n_estimators=300, class_weight="balanced_subsample", random_state=SEED, n_jobs=1))]),
+    }
+
+
+def classifier_zoo(columns) -> dict[str, object]:
+    """Tuned / regularized classifiers with their feature-reduction step."""
+    P = partial(preprocess, columns)
+    bal = "balanced"
+    return {
+        "LogReg L1/L2 (tuned)": _tuned(
+            Pipeline([("prep", P()), ("clf", LogisticRegression(
+                solver="saga", max_iter=5000, class_weight=bal, random_state=SEED))]),
+            {"clf__C": [0.01, 0.1, 1.0], "clf__l1_ratio": [0.0, 1.0]}),  # pure L2 vs. pure L1
+        "MI top-k + LogReg (tuned)": _tuned(
+            Pipeline([("prep", P()), ("sel", SelectKBest(_mi)),
+                      ("clf", LogisticRegression(max_iter=3000, class_weight=bal))]),
+            {"sel__k": [10, 30, 60], "clf__C": [0.1, 1.0]}),
+        "LDA (shrinkage)": Pipeline([("prep", P()), ("clf", LinearDiscriminantAnalysis(
+            solver="lsqr", shrinkage="auto"))]),
+        "PCA + GaussianNB": Pipeline([("prep", P("pca")), ("clf", GaussianNB())]),
+        "PCA + KNN (tuned)": _tuned(
+            Pipeline([("prep", P("pca")), ("clf", KNeighborsClassifier())]),
+            {"clf__n_neighbors": [5, 15, 31]}),
+        "PCA + SVM-RBF (tuned)": _tuned(
+            Pipeline([("prep", P("pca")), ("clf", SVC(
+                kernel="rbf", class_weight=bal, probability=True, random_state=SEED))]),
+            {"clf__C": [0.1, 1.0, 10.0], "clf__gamma": ["scale", 0.01]}),
+        "RandomForest (tuned)": _tuned(
+            Pipeline([("prep", P()), ("clf", RandomForestClassifier(
+                n_estimators=300, class_weight="balanced_subsample", random_state=SEED, n_jobs=1))]),
+            {"clf__max_features": ["sqrt", 0.2], "clf__min_samples_leaf": [1, 5]}),
+        "ExtraTrees (tuned)": _tuned(
+            Pipeline([("prep", P()), ("clf", ExtraTreesClassifier(
+                n_estimators=300, class_weight="balanced_subsample", random_state=SEED, n_jobs=1))]),
+            {"clf__max_features": ["sqrt", 0.2], "clf__min_samples_leaf": [1, 5]}),
+        "HistGradBoost (tuned)": _tuned(
+            Pipeline([("prep", P()), ("clf", HistGradientBoostingClassifier(
+                learning_rate=0.05, max_iter=150, class_weight=bal, random_state=SEED))]),
+            {"clf__max_depth": [2, 4]}),
+    }
+
+
+def regressor_zoo(columns) -> dict[str, object]:
+    """Regularized and tuned regressors for T3 (fixes the unregularized blow-up)."""
+    P = partial(preprocess, columns)
+    rmse = "neg_root_mean_squared_error"
+    return {
+        "Ridge (tuned)": _tuned(Pipeline([("prep", P()), ("reg", Ridge())]),
+                                {"reg__alpha": [1.0, 10.0, 100.0, 1000.0]}, rmse),
+        "ElasticNet (tuned)": _tuned(
+            Pipeline([("prep", P()), ("reg", ElasticNet(max_iter=5000))]),
+            {"reg__alpha": [0.01, 0.1], "reg__l1_ratio": [0.2, 0.8]}, rmse),
+        "PCA + Ridge (tuned)": _tuned(Pipeline([("prep", P("pca")), ("reg", Ridge())]),
+                                      {"reg__alpha": [1.0, 10.0, 100.0]}, rmse),
+        "RandomForest (tuned)": _tuned(
+            Pipeline([("prep", P()), ("reg", RandomForestRegressor(
+                n_estimators=300, max_features=0.2, random_state=SEED, n_jobs=1))]),
+            {"reg__min_samples_leaf": [5, 20]}, rmse),
+    }
