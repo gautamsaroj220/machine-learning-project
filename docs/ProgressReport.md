@@ -242,7 +242,7 @@ Tuning stabilized linear regression (Ridge removes the divergence) and made NASA
 
 **Interpretation.** Cognitive load leaves a measurable physiological footprint that generalizes to new people once their baseline is removed. The footprint spans sympathetic arousal (EDA), muscle tension (EMG), cardiac and respiratory signals. Self-reported *stress* does not: even the binary version stays within chance. Per-task STAI changes are small and inconsistent outside a few tasks (see the manipulation check), so the class boundaries are mostly noise relative to the physiology.
 
-**Plan for the remaining week.**
+**Plan until the December 1 presentation** (dated milestones in the [Mitigation Plan](#mitigation-plan)).
 1. **T1 fallback with objective labels.** Predict the protocol condition (rest vs. cognitive task vs. VR plank vs. disassembly) instead of self-reported stress, as planned in the mitigation plan. This tests whether physiology tracks the *stressor* even when the self-report doesn't.
 2. **T4 stretch: manual vs. cobot disassembly.** Train a binary classifier on Day 2 runs, and run a paired test of whether cobot work shifts EDA or heart rate.
 3. **Ensembles:** a soft-voting or stacking ensemble of the top T2 models (RF, ExtraTrees, SVM, LogReg).
@@ -265,14 +265,18 @@ This is a solo project, so all work packages are owned and completed by one pers
 
 **Milestones to project end.** The owner of every task is Saroj Gautam.
 
+The final presentation is on **Tuesday, December 1, 2026**. Thanksgiving (November 26) is left free as a buffer.
+
 | # | Milestone | Checkpoint | Definition of done |
 |---|---|---|---|
-| 1 | Objective-label fallback for T1 (protocol condition) | Day 2 | LOSO table with CIs vs. chance |
-| 2 | T4 manual vs. cobot classifier and paired test | Day 3 | Classifier F1 with CI; Wilcoxon on EDA and heart rate |
-| 3 | Voting/stacking ensemble for T2 | Day 4 | Compared against the RF at 0.541 with CIs |
-| 4 | Per-subject and per-task error analysis | Day 4 | Figure and short discussion |
-| 5 | README and figures refreshed; full rebuild from one command | Day 5 | Clean `uv run` rebuild; tests pass |
-| 6 | Final report and slides | Days 6–7 | All files uploaded to Canvas |
+| 1 | Objective-label fallback for T1 (protocol condition) | Sun, Nov 22 | LOSO table with CIs vs. chance |
+| 2 | T4 manual vs. cobot classifier and paired test | Tue, Nov 24 | Classifier F1 with CI; Wilcoxon on EDA and heart rate |
+| 3 | Voting/stacking ensemble for T2 | Wed, Nov 25 | Compared against the RF at 0.541 with CIs |
+| 4 | Per-subject and per-task error analysis | Fri, Nov 27 | Figure and short discussion |
+| 5 | README and figures refreshed; full rebuild from one command | Sat, Nov 28 | Clean `uv run` rebuild; tests pass |
+| 6 | Presentation slides drafted from the committed results | Sun, Nov 29 | Complete slide deck |
+| 7 | Rehearsal, final fixes, upload to Canvas | Mon, Nov 30 | All files uploaded |
+| — | **Presentation** | **Tue, Dec 1** | Delivered |
 
 **Keeping on schedule.**
 - The full WP4 run takes about 2 hours on a laptop, so new experiments use small grids and run in the background while writing.
@@ -284,7 +288,7 @@ This is a solo project, so all work packages are owned and completed by one pers
 - a sensor ablation;
 - figures for every section.
 
-Milestones 1–4 are additive. If time runs short they are dropped in reverse order (4, 3, 2, then 1), and the final report is written from the existing results.
+Milestones 1–4 are additive. If any of them is not done by its checkpoint, the remaining ones are dropped in reverse order (4, 3, 2, then 1), so that slides start no later than Sunday, November 29. The presentation is then built from the existing results.
 
 If the objective-label fallback (milestone 1) also stays at chance, that strengthens the main conclusion and is reported as such: a 60-second physiological snapshot cannot recover self-reported stress in this dataset, even though it can recover cognitive load.
 
