@@ -7,6 +7,7 @@ calibration  global vs. subject_z vs. rest_ref, window vs. task level, per modal
 models       tuned / regularized / reduced models (nested LOSO) on the chosen setup
 regression   T3 with regularized regressors vs. the mean predictor
 ablation     best model per target on each sensor alone
+objective    protocol condition / rest-vs-stressor instead of self-report (milestone 1)
 """
 
 from __future__ import annotations
@@ -29,8 +30,10 @@ from .improvements import (
     CALIBRATIONS,
     calibrate,
     classifier_zoo,
+    objective_targets,
     regressor_zoo,
     simple_models,
+    subset,
     to_task_level,
 )
 from .load import build_dataset
@@ -167,6 +170,34 @@ def stage_ablation(calibration: str, level: str, best: dict[str, str]) -> pd.Dat
     return _save(rows, "ablation")
 
 
+def stage_objective(calibration: str, level: str, modalities=("physio", "fused")) -> pd.DataFrame:
+    """Milestone 1: predict the protocol condition instead of self-reported stress.
+
+    The targets come from the experiment schedule, so they carry no questionnaire noise.
+    Untuned reference models, same calibration and LOSO as every other stage.
+    """
+    rows = []
+    for modality in modalities:
+        ds = _data(modality, calibration, level)
+        targets = objective_targets(ds.meta)
+        for tname in ("condition", "rest_vs_stressor"):
+            keep = targets[tname].notna().to_numpy()
+            sub = subset(ds, keep)
+            y = targets[tname][keep].astype(int).to_numpy()
+            models = {"Stratified chance": DummyClassifier(strategy="stratified", random_state=SEED),
+                      **simple_models(sub.X.columns)}
+            for mname, model in models.items():
+                t0 = time.time()
+                res = run_loso(model, sub.X, y, sub.groups, sub.task_ids)
+                row = _row(res, "f1", target=tname, modality=modality, calibration=calibration,
+                           level=level, model=mname, n_runs=len(y))
+                rows.append(row)
+                _log(row, t0)
+                if mname == "RandomForest" and modality == "fused":
+                    res.oof.to_csv(TABLES_DIR / f"improve_objective_oof_{tname}.csv", index=False)
+    return _save(rows, "objective")
+
+
 _QUIET = ("UserWarning", "RuntimeWarning", "FutureWarning")
 
 
@@ -192,4 +223,6 @@ def run(stage: str, calibration: str = "rest_ref", level: str = "task", best: di
         return stage_regression(calibration, level)
     if stage == "ablation":
         return stage_ablation(calibration, level, best or {})
+    if stage == "objective":
+        return stage_objective(calibration, level)
     raise ValueError(stage)

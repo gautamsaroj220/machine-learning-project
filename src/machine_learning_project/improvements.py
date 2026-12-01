@@ -73,6 +73,31 @@ def calibrate(ds: Dataset, how: str) -> Dataset:
     raise ValueError(f"unknown calibration {how!r}; choose from {CALIBRATIONS}")
 
 
+# Objective labels: the protocol condition, which needs no questionnaire.
+CONDITIONS = {
+    "rest": "rest",
+    **dict.fromkeys(["stroopeasy", "stroophard", "n-back", "mat", "hanoi"], "cognitive"),
+    "vr-plank": "VR plank",
+    **dict.fromkeys(["manual-task", "cobot-task"], "disassembly"),
+}  # meditation and vr-job-sim are left out (neither rest nor a stressor)
+CONDITION_NAMES = ["rest", "cognitive", "VR plank", "disassembly"]
+# Tasks whose self-reported stress rose over rest in the EDA (Wilcoxon, p < 0.001)
+STRESSORS = ("stroophard", "n-back", "mat", "vr-plank")
+
+
+def objective_targets(meta: pd.DataFrame) -> pd.DataFrame:
+    """Condition code (0..3) and rest-vs-stressor (0/1); NaN where the task is out of scope."""
+    cond = meta["Class"].map(CONDITIONS).map({n: i for i, n in enumerate(CONDITION_NAMES)})
+    stress = np.where(meta["Class"] == "rest", 0,
+                      np.where(meta["Class"].isin(STRESSORS), 1, np.nan))
+    return pd.DataFrame({"condition": cond, "rest_vs_stressor": stress}, index=meta.index)
+
+
+def subset(ds: Dataset, mask) -> Dataset:
+    mask = np.asarray(mask, dtype=bool)
+    return Dataset(X=ds.X[mask].reset_index(drop=True), meta=ds.meta[mask].reset_index(drop=True))
+
+
 def to_task_level(ds: Dataset) -> Dataset:
     """One row per task run (the unit that carries a label): mean of its windows."""
     tid = pd.Series(ds.task_ids, index=ds.X.index, name="task")

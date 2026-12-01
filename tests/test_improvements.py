@@ -2,8 +2,10 @@ import numpy as np
 import pandas as pd
 
 from machine_learning_project.improvements import (
+    objective_targets,
     rest_reference,
     subject_zscore,
+    subset,
     to_task_level,
 )
 from machine_learning_project.load import Dataset
@@ -36,6 +38,20 @@ def test_rest_reference_centres_on_rest():
     assert np.allclose(R.hr[:4].to_numpy(), R.hr[4:].to_numpy())
     assert np.allclose(R[meta.Class == "rest"].groupby(meta.ID[meta.Class == "rest"]).mean().hr, 0)
     assert (R[meta.Class == "mat"].hr > 0).all()
+
+
+def test_objective_targets():
+    meta = pd.DataFrame({"Class": ["rest", "mat", "hanoi", "vr-plank", "cobot-task", "meditation"]})
+    t = objective_targets(meta)
+    assert t.condition.tolist()[:5] == [0, 1, 1, 2, 3] and np.isnan(t.condition.iloc[5])
+    assert t.rest_vs_stressor.tolist()[:2] == [0, 1] and np.isnan(t.rest_vs_stressor.iloc[2])
+    assert t.rest_vs_stressor.iloc[3] == 1 and np.isnan(t.rest_vs_stressor.iloc[4])
+
+
+def test_subset_keeps_rows_aligned():
+    X, meta = _toy()
+    s = subset(Dataset(X=X, meta=meta), meta.Class == "mat")
+    assert s.X.hr.tolist() == [70.0, 72, 170, 172] and (s.meta.Class == "mat").all()
 
 
 def test_task_level_one_row_per_task():
