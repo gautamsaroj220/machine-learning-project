@@ -13,3 +13,7 @@ wheels/
 data/
 .DS_Store
 .ipynb_checkpoints/
+
+# Personal speaker notes (kept local)
+docs/SpeakerNotes.md
+docs/SpeakerNotes.pdf
