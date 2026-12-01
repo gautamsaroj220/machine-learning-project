@@ -18,6 +18,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--task", default="T1", choices=["T1", "T2", "T3"])
     p.add_argument("--modality", nargs="+", default=["physio", "eeg", "fused"])
 
+    p = sub.add_parser("improve", help="run a WP4 improvement stage")
+    p.add_argument("stage", choices=["calibration", "models", "regression", "ablation"])
+    p.add_argument("--calibration", default="rest_ref", choices=["global", "subject_z", "rest_ref"])
+    p.add_argument("--level", default="task", choices=["window", "task"])
+    p.add_argument("--best", nargs="*", default=[], metavar="TARGET=MODEL",
+                   help='ablation only, e.g. "T2 load=RandomForest (tuned)"')
+
     args = parser.parse_args(argv)
 
     if args.cmd == "download":
@@ -37,6 +44,11 @@ def main(argv: list[str] | None = None) -> None:
         from .run_baselines import run
 
         run(task=args.task, modalities=args.modality)
+    elif args.cmd == "improve":
+        from .run_improvements import run as improve
+
+        best = dict(b.split("=", 1) for b in args.best)
+        improve(args.stage, calibration=args.calibration, level=args.level, best=best)
 
 
 if __name__ == "__main__":
