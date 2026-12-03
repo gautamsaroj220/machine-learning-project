@@ -1,0 +1,22 @@
+48 subjects, 342 features, 25 significant after Holm
+sensor
+EDA     11
+EEG      9
+EMG      3
+RESP     2
+               feature sensor  median_shift  share_up  p_holm
+0             EDA_mean    EDA        1.1836    0.8333  0.0000
+1           EDA_energy    EDA       -1.1828    0.1667  0.0000
+2              EDA_sma    EDA       -1.1828    0.1667  0.0000
+3   EDA_median_MFCCS_1    EDA       -1.0959    0.1458  0.0000
+4     EDA_mean_MFCCS_1    EDA       -1.0940    0.1458  0.0000
+5           HRV_MeanNN    ECG       -0.7058    0.3750  1.0000
+6            RRV_MadBB   RESP       -0.7034    0.2083  0.0012
+7        EEG_5_Diff_En    EEG        0.6994    0.8125  0.0001
+8        EEG_6_Diff_En    EEG        0.6989    0.7917  0.0001
+9         HRV_MedianNN    ECG       -0.6725    0.3750  1.0000
+10             EDA_std    EDA        0.6251    0.8125  0.0001
+11       EEG_3_Diff_En    EEG        0.6003    0.7083  0.1351
+12      EEG_10_Diff_En    EEG        0.5947    0.7708  0.0049
+13        EDA_activity    EDA        0.5824    0.8125  0.0000
+14    EDA_mean_neg_der    EDA       -0.5816    0.2500  0.0005
