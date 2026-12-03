@@ -21,6 +21,8 @@ from sklearn.ensemble import (
     RandomForestClassifier,
     RandomForestRegressor,
 )
+from sklearn.covariance import LedoitWolf
+from sklearn.ensemble import IsolationForest
 from sklearn.feature_selection import SelectKBest, mutual_info_classif
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNet, LogisticRegression, Ridge
@@ -91,6 +93,20 @@ def objective_targets(meta: pd.DataFrame) -> pd.DataFrame:
     stress = np.where(meta["Class"] == "rest", 0,
                       np.where(meta["Class"].isin(STRESSORS), 1, np.nan))
     return pd.DataFrame({"condition": cond, "rest_vs_stressor": stress}, index=meta.index)
+
+
+ANOMALY_METHODS = ("IsolationForest", "Mahalanobis")
+
+
+def anomaly_scores(X_rest: pd.DataFrame, X_test: pd.DataFrame, method: str) -> np.ndarray:
+    """Fit on rest only (no labels), return how unlike rest each test row is (higher = more anomalous)."""
+    prep = make_pipeline(SimpleImputer(strategy="median"), StandardScaler())
+    A, B = prep.fit_transform(X_rest), prep.transform(X_test)
+    if method == "IsolationForest":
+        return -IsolationForest(n_estimators=300, random_state=SEED).fit(A).score_samples(B)
+    if method == "Mahalanobis":
+        return LedoitWolf().fit(A).mahalanobis(B)  # shrinkage: ~100 rest runs vs 342 features
+    raise ValueError(method)
 
 
 def subset(ds: Dataset, mask) -> Dataset:

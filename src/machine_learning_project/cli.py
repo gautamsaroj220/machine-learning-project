@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--modality", nargs="+", default=["physio", "eeg", "fused"])
 
     p = sub.add_parser("improve", help="run a WP4 improvement stage")
-    p.add_argument("stage", choices=["calibration", "models", "regression", "ablation", "objective"])
+    p.add_argument("stage", choices=["calibration", "models", "regression", "ablation", "objective", "anomaly"])
     p.add_argument("--calibration", default="rest_ref", choices=["global", "subject_z", "rest_ref"])
     p.add_argument("--level", default="task", choices=["window", "task"])
     p.add_argument("--best", nargs="*", default=[], metavar="TARGET=MODEL",

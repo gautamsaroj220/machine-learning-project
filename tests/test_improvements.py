@@ -2,6 +2,8 @@ import numpy as np
 import pandas as pd
 
 from machine_learning_project.improvements import (
+    ANOMALY_METHODS,
+    anomaly_scores,
     objective_targets,
     rest_reference,
     subject_zscore,
@@ -46,6 +48,15 @@ def test_objective_targets():
     assert t.condition.tolist()[:5] == [0, 1, 1, 2, 3] and np.isnan(t.condition.iloc[5])
     assert t.rest_vs_stressor.tolist()[:2] == [0, 1] and np.isnan(t.rest_vs_stressor.iloc[2])
     assert t.rest_vs_stressor.iloc[3] == 1 and np.isnan(t.rest_vs_stressor.iloc[4])
+
+
+def test_anomaly_scores_rank_shifted_rows_higher():
+    rng = np.random.default_rng(0)
+    rest = pd.DataFrame(rng.normal(size=(80, 5)))
+    test = pd.DataFrame(np.vstack([rng.normal(size=(20, 5)), rng.normal(3, 1, size=(20, 5))]))
+    for method in ANOMALY_METHODS:
+        sc = anomaly_scores(rest, test, method)
+        assert sc[20:].mean() > sc[:20].mean()
 
 
 def test_subset_keeps_rows_aligned():

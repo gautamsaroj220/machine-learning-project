@@ -8,6 +8,7 @@ models       tuned / regularized / reduced models (nested LOSO) on the chosen se
 regression   T3 with regularized regressors vs. the mean predictor
 ablation     best model per target on each sensor alone
 objective    protocol condition / rest-vs-stressor instead of self-report (milestone 1)
+anomaly      label-free: detector fit on rest only, AUROC rest vs. stressor per subject
 """
 
 from __future__ import annotations
@@ -21,13 +22,15 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier, DummyRegressor
-from sklearn.metrics import f1_score, root_mean_squared_error
+from sklearn.metrics import f1_score, roc_auc_score, root_mean_squared_error
 
 from . import schema
 from .config import SEED, TABLES_DIR
 from .evaluation import bootstrap_ci, run_loso
 from .improvements import (
+    ANOMALY_METHODS,
     CALIBRATIONS,
+    anomaly_scores,
     calibrate,
     classifier_zoo,
     objective_targets,
@@ -198,6 +201,43 @@ def stage_objective(calibration: str, level: str, modalities=("physio", "fused")
     return _save(rows, "objective")
 
 
+def stage_anomaly(calibration: str, level: str, modalities=("physio", "fused")) -> pd.DataFrame:
+    """Label-free: learn what rest looks like, then flag stressors as anomalies.
+
+    For each held-out subject, a detector is fit on the rest runs of the other
+    51 subjects only, then scores that subject's rest and stressor runs.
+    AUROC per subject (0.5 = chance) asks: are stressors ranked above rest?
+    """
+    rows, scores = [], []
+    for modality in modalities:
+        ds = _data(modality, calibration, level)
+        y_all = objective_targets(ds.meta)["rest_vs_stressor"]
+        keep = y_all.notna().to_numpy()
+        sub, y = subset(ds, keep), y_all[keep].astype(int).to_numpy()
+        groups = np.asarray(sub.groups)
+        for method in ANOMALY_METHODS:
+            t0, per_subject = time.time(), {}
+            for s in np.unique(groups):
+                train = (groups != s) & (y == 0)
+                test = groups == s
+                sc = anomaly_scores(sub.X[train], sub.X[test], method)
+                if len(set(y[test])) == 2:
+                    per_subject[s] = roc_auc_score(y[test], sc)
+                scores.append(pd.DataFrame({"modality": modality, "method": method, "subject": s,
+                                            "task": sub.meta.Class[test].to_numpy(), "y": y[test], "score": sc}))
+            ps = pd.Series(per_subject)
+            sc_m = pd.concat(scores[-len(np.unique(groups)):])
+            lo, hi = bootstrap_ci(ps, seed=SEED)
+            row = {"modality": modality, "method": method, "n_subjects": len(ps), "n_runs": len(y),
+                   "mean": ps.mean(), "sd": ps.std(), "ci_lo": lo, "ci_hi": hi,
+                   "pooled": roc_auc_score(sc_m.y, sc_m.score)}
+            rows.append(row)
+            print(f"{modality:7s} {method:16s} AUROC={row['mean']:.3f} [{lo:.3f},{hi:.3f}] "
+                  f"pooled={row['pooled']:.3f} ({time.time() - t0:.0f}s)", flush=True)
+    pd.concat(scores).to_csv(TABLES_DIR / "improve_anomaly_scores.csv", index=False)
+    return _save(rows, "anomaly")
+
+
 _QUIET = ("UserWarning", "RuntimeWarning", "FutureWarning")
 
 
@@ -225,4 +265,6 @@ def run(stage: str, calibration: str = "rest_ref", level: str = "task", best: di
         return stage_ablation(calibration, level, best or {})
     if stage == "objective":
         return stage_objective(calibration, level)
+    if stage == "anomaly":
+        return stage_anomaly(calibration, level)
     raise ValueError(stage)

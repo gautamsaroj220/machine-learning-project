@@ -1,0 +1,4 @@
+physio  IsolationForest  AUROC=0.812 [0.740,0.876] pooled=0.771 (4s)
+physio  Mahalanobis      AUROC=0.781 [0.715,0.838] pooled=0.779 (0s)
+fused   IsolationForest  AUROC=0.816 [0.749,0.876] pooled=0.791 (4s)
+fused   Mahalanobis      AUROC=0.813 [0.747,0.874] pooled=0.794 (1s)
