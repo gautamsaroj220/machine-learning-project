@@ -287,14 +287,9 @@ Class imbalance is handled with `class_weight="balanced"`. Hyperparameters are c
 | Saroj Gautam | **Reformulation (feedback):** objective labels, rest-trained anomaly detection, within-person feature importance | `stage_objective`, `stage_anomaly`, `stage_importance`; notebooks 04 and 06; §5.3, §6 |
 | Saroj Gautam | **Reporting:** proposal, progress report, this final report, slides, unit tests (14) | WP5: `docs/`, `README.md`, `notebooks/05_presentation.ipynb`, `tests/` |
 
-## 8. Next Steps and Mitigation Plan
+## 8. Next Steps and Mitigation
 
-**Status.** All the core work is done and committed: the reproduced baselines, the improved models, the sensor ablation, the three reformulated tasks, the slides and this report. Remaining before submission:
-
-| Task | Owner | Checkpoint |
-|---|---|---|
-| Export this report to PDF and upload it to Canvas with the slides, notebooks and the GitHub link | Saroj Gautam | before the deadline |
-| Merge `wp4-improvements` into `main` | Saroj Gautam | same day |
+**Status.** All planned work is complete: the reproduced baselines, the improved models, the sensor ablation, the three reformulated tasks, the slides and this report. Everything is merged into `main`.
 
 **Future work.**
 - **Personal anomaly detection:** calibrate each person's own rest at the start of a shift, then flag live deviations. This is the label-free direction this project points to.
@@ -302,10 +297,9 @@ Class imbalance is handled with `class_weight="balanced"`. Hyperparameters are c
 - **A soft-voting ensemble** of the top workload models (milestone 3; not done). Seven models already lie within 0.04 of each other, so the expected gain is small.
 - **Per-person error analysis:** Low workload is the hardest class, with 37% recall ([fig. 19](reports/figures/19_confusion_best.png)).
 
-**Mitigation, if things had changed.**
-- If the reformulated tasks had also stayed at chance, the conclusion would have been that physiology can't recover stress in this dataset. Instead, they show that the labels are the limit.
-- If compute became a bottleneck, the fast models (LDA, Gaussian NB, Ridge, logistic regression) finish in seconds, and the physio-only inputs skip the EEG preprocessing.
-- If data access failed, every table and figure is committed under `reports/`, so the report can be checked without rerunning anything.
+**Mitigation.**
+- **Reproducibility:** every table and figure is committed under `reports/`, so the results can be checked without the 15 GB dataset or a rerun.
+- **Compute:** the fast models (LDA, Gaussian NB, Ridge, logistic regression) run in seconds, so the main results can be rebuilt on any laptop.
 
 **What changed from the milestone plan.** Milestones 2 (manual vs. cobot), 3 (ensemble) and 4 (error analysis) were dropped in reverse order, as the progress report's plan said they would be. The time went to the feedback's reformulation instead, because it answered the instructor's questions directly.
 
