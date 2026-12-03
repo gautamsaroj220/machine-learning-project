@@ -4,11 +4,13 @@ import pandas as pd
 from machine_learning_project.improvements import (
     ANOMALY_METHODS,
     anomaly_scores,
+    holm,
     objective_targets,
     rest_reference,
     subject_zscore,
     subset,
     to_task_level,
+    within_person_shift,
 )
 from machine_learning_project.load import Dataset
 
@@ -57,6 +59,16 @@ def test_anomaly_scores_rank_shifted_rows_higher():
     for method in ANOMALY_METHODS:
         sc = anomaly_scores(rest, test, method)
         assert sc[20:].mean() > sc[:20].mean()
+
+
+def test_holm():
+    assert np.allclose(holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
+
+
+def test_within_person_shift_ignores_offsets():
+    X, meta = _toy()  # +100 offset for subject 2, mat is +10 over rest for both
+    d = within_person_shift(X, meta)
+    assert d.index.tolist() == [1, 2] and np.allclose(d.hr, 10)
 
 
 def test_subset_keeps_rows_aligned():

@@ -109,6 +109,27 @@ def anomaly_scores(X_rest: pd.DataFrame, X_test: pd.DataFrame, method: str) -> n
     raise ValueError(method)
 
 
+def holm(p: np.ndarray) -> np.ndarray:
+    """Holm-Bonferroni adjusted p-values (step-down, monotone, capped at 1)."""
+    p = np.asarray(p, dtype=float)
+    order = np.argsort(p)
+    adj = np.maximum.accumulate((len(p) - np.arange(len(p))) * p[order])
+    out = np.empty_like(p)
+    out[order] = np.minimum(adj, 1.0)
+    return out
+
+
+def within_person_shift(X: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
+    """Per subject: mean over stressor runs minus mean over rest runs, for every feature.
+
+    One row per subject who has both; subjects without rest or a stressor are dropped.
+    """
+    y = objective_targets(meta)["rest_vs_stressor"]
+    means = X[y.notna()].groupby([meta.ID[y.notna()], y[y.notna()]]).mean()
+    diff = means.xs(1.0, level=1) - means.xs(0.0, level=1)
+    return diff.dropna(how="all")
+
+
 def subset(ds: Dataset, mask) -> Dataset:
     mask = np.asarray(mask, dtype=bool)
     return Dataset(X=ds.X[mask].reset_index(drop=True), meta=ds.meta[mask].reset_index(drop=True))
