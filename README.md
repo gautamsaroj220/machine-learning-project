@@ -7,7 +7,7 @@ Supporting files:
 - [Project proposal](docs/ProjectProposal.md) and [progress report](docs/ProgressReport.md).
 - [How to reproduce every number](#appendix-reproducing-the-results).
 
-## 1. Title and Team
+## 1. Title & Team Information
 
 **Decoding Stress and Cognitive Load in Human-Robot Collaboration from Multimodal Physiology: An End-to-End Machine Learning Pipeline**
 
@@ -125,7 +125,7 @@ Facial, voice and text modalities are excluded, per the course rules.
 
 ## 5. Methodology
 
-### 5.1 Baseline approach
+### 5.1 Baseline Approach
 
 **Evaluation**, the same for every experiment in this report:
 - **Leave-one-subject-out (LOSO):** train on 51 people, test on the held-out one, and repeat 52 times. A unit test asserts that no person is ever in both training and test.
@@ -161,7 +161,7 @@ Facial, voice and text modalities are excluded, per the course rules.
 
 ![Baseline per-person F1](reports/figures/12_per_subject_f1.png)
 
-### 5.2 Improved methods
+### 5.2 Improved Methods
 
 All of these run in a staged runner, `uv run mlp improve <stage>`, still under 52-fold LOSO.
 
@@ -187,6 +187,16 @@ rest_ref scored highest, but most of that gain came from recognising rest itself
 - **KNN:** a distance-based reference.
 
 Class imbalance is handled with `class_weight="balanced"`. Hyperparameters are chosen by **nested** cross-validation: `GridSearchCV` with `GroupKFold(5)` over the training people only, inside every outer LOSO fold. The validation curves ([fig. 17](reports/figures/17_validation_curves.png)) show the expected overfitting gap. Logistic regression does best with strong L2 regularization; the SVM peaks at C ≈ 0.2–1.
+
+**Comparative analysis: baseline vs. improved.** On workload, the improvements raise the macro-F1 from 0.40 to 0.54 (§6, [fig. 25](reports/figures/25_before_after.png)). The data preparation did most of the work:
+
+| Change | Gain in workload F1 |
+|---|---|
+| One row per task run | +0.08 |
+| Per-person z-score | +0.05 |
+| Nested tuning | +0.02 |
+
+The model family mattered little: seven of the nine tuned models land between 0.50 and 0.54. On stress, the same improvements move the score from 0.27 up to chance level (0.35 vs. 0.32), but no further. That gap is what motivated the reformulated tasks below.
 
 **Reformulated tasks (after the feedback).** These use the same subject_z, task-level rows and LOSO setup:
 - **T5 objective labels:** predict the condition from the experiment schedule, with logistic regression and Random Forest ([notebook 04](notebooks/04_objective_labels.ipynb)).
@@ -218,6 +228,13 @@ Class imbalance is handled with `class_weight="balanced"`. Hyperparameters are c
 | + one row per task run | 0.477 | 0.317 |
 | + per-person z-score (subject_z) | 0.524 | 0.341 |
 | + nested tuning (best model) | **0.541** [0.497, 0.583] | 0.348 [0.308, 0.389] |
+
+How to read figure 25:
+- Each point is the average score over the 52 held-out people, and each vertical bar is its 95% CI.
+- The dashed line is chance.
+- Workload rises with every step and stays clear of chance. Stress only climbs up to the chance line.
+
+![Before vs. after](reports/figures/25_before_after.png)
 
 **All tuned models** (fused, subject_z, task level; [fig. 18](reports/figures/18_model_comparison.png)):
 
@@ -287,9 +304,29 @@ Class imbalance is handled with `class_weight="balanced"`. Hyperparameters are c
 | Saroj Gautam | **Reformulation (feedback):** objective labels, rest-trained anomaly detection, within-person feature importance | `stage_objective`, `stage_anomaly`, `stage_importance`; notebooks 04 and 06; §5.3, §6 |
 | Saroj Gautam | **Reporting:** proposal, progress report, this final report, slides, unit tests (14) | WP5: `docs/`, `README.md`, `notebooks/05_presentation.ipynb`, `tests/` |
 
-## 8. Next Steps and Mitigation
+## 8. Next Steps & Mitigation Plan
 
-**Status.** All planned work is complete: the reproduced baselines, the improved models, the sensor ablation, the three reformulated tasks, the slides and this report. Everything is merged into `main`.
+**Milestones.** The plan from the progress report, plus the work added after the feedback. The owner of every task is Saroj Gautam.
+
+| # | Milestone | Checkpoint | Status |
+|---|---|---|---|
+| 1 | Objective-label fallback for stress (condition, rest vs. stressor) | Sun, Nov 22 | **Done** Mon, Nov 30 (§6, notebook 04) |
+| 2 | Manual vs. cobot classifier and paired test | Tue, Nov 24 | Dropped (see below) |
+| 3 | Voting/stacking ensemble for workload | Wed, Nov 25 | Dropped (see below) |
+| 4 | Per-person and per-task error analysis | Fri, Nov 27 | Dropped; the confusion matrix (fig. 19) covers the main point |
+| 5 | README and figures refreshed; full rebuild from one command | Sat, Nov 28 | **Done** (Appendix) |
+| 6 | Presentation slides | Sun, Nov 29 | **Done** Tue, Dec 1 |
+| 7 | **Presentation** | **Tue, Dec 1** | **Delivered** |
+| 8 | Anomaly detection (feedback) | Wed, Dec 2 | **Done** (§5.2, §6, notebook 06) |
+| 9 | Within-person feature importance (feedback) | Thu, Dec 3 | **Done** (§5.2, §6, notebook 06) |
+| 10 | Final report (this README and its PDF) | Thu, Dec 3 | **Done** |
+
+**Final-week plan.**
+
+| Task | Responsibility | Checkpoint |
+|---|---|---|
+| Proofread the report; rebuild the PDF if anything changes | Saroj Gautam | Fri, Dec 4 |
+| Upload the report (README and PDF), slides, notebooks, code and GitHub link to Canvas | Saroj Gautam | Before the Canvas deadline |
 
 **Future work.**
 - **Personal anomaly detection:** calibrate each person's own rest at the start of a shift, then flag live deviations. This is the label-free direction this project points to.
@@ -297,13 +334,15 @@ Class imbalance is handled with `class_weight="balanced"`. Hyperparameters are c
 - **A soft-voting ensemble** of the top workload models (milestone 3; not done). Seven models already lie within 0.04 of each other, so the expected gain is small.
 - **Per-person error analysis:** Low workload is the hardest class, with 37% recall ([fig. 19](reports/figures/19_confusion_best.png)).
 
-**Mitigation.**
-- **Reproducibility:** every table and figure is committed under `reports/`, so the results can be checked without the 15 GB dataset or a rerun.
-- **Compute:** the fast models (LDA, Gaussian NB, Ridge, logistic regression) run in seconds, so the main results can be rebuilt on any laptop.
+**Mitigation plan: if data, tasks or models need to change.**
+- **Data:** every table and figure is committed under `reports/`, so the results can be checked without the 15 GB dataset or a rerun.
+- **Tasks:** if a reformulated task had also stayed at chance, the conclusion would have become "physiology can't recover stress in this dataset". The plan held, because the objective labels and anomaly detection both worked.
+- **Models and compute:** the fast models (LDA, Gaussian NB, Ridge, logistic regression) run in seconds, so the main results can be rebuilt on any laptop.
+- **Team dynamics:** this is a solo project, so there is no hand-off risk. Small, tested commits keep a submittable version on `main` at all times.
 
 **What changed from the milestone plan.** Milestones 2 (manual vs. cobot), 3 (ensemble) and 4 (error analysis) were dropped in reverse order, as the progress report's plan said they would be. The time went to the feedback's reformulation instead, because it answered the instructor's questions directly.
 
-## 9. References and Links
+## 9. References & Links
 
 1. A. Bussolan, S. Baraldo, O. Avram, P. Urcola, L. Montesano, L. M. Gambardella, A. Valente. "MultiPhysio-HRC: A Multimodal Physiological Signals Dataset for Industrial Human-Robot Collaboration." *Robotics* 14(12):184 (2025). https://doi.org/10.3390/robotics14120184
 2. MultiPhysio-HRC dataset, Zenodo record 18668043 (v1, Feb 17, 2026, CC BY 4.0). https://zenodo.org/records/18668043
@@ -321,7 +360,7 @@ Class imbalance is handled with `class_weight="balanced"`. Hyperparameters are c
 - [x] EDA with visual and statistical findings (§4, `notebooks/01_eda.ipynb`)
 - [x] Baseline and improved methods and results (§5, §6, notebooks 02–04 and 06)
 - [x] Team contributions table (§7)
-- [x] Future and mitigation plans (§8)
+- [x] Future and mitigation plans, milestones and final-week plan (§8)
 - [x] Slides (`docs/Presentation.pdf`, `notebooks/05_presentation.ipynb`), code (`src/`, `notebooks/`) and PDF ready for upload
 
 ---
@@ -357,7 +396,7 @@ Every command writes to `reports/tables/`. The notebooks read those tables and s
 | `03_improvements.ipynb` | Calibration, PCA, validation curves, model comparison, ablation, feature importance |
 | `04_objective_labels.ipynb` | T5 objective labels |
 | `05_presentation.ipynb` | Slides (`uv run jupyter nbconvert --to slides notebooks/05_presentation.ipynb`) |
-| `06_reformulation.ipynb` | T6 anomaly detection and T7 within-person feature importance |
+| `06_reformulation.ipynb` | T6 anomaly detection, T7 within-person feature importance, before/after chart (figures 23–25) |
 
 Rebuild a notebook with `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`.
 
