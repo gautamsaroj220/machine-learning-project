@@ -9,6 +9,7 @@ regression   T3 with regularized regressors vs. the mean predictor
 ablation     best model per target on each sensor alone
 objective    protocol condition / rest-vs-stressor instead of self-report (milestone 1)
 anomaly      label-free: detector fit on rest only, AUROC rest vs. stressor per subject
+importance   which features shift from rest to stressor consistently within each person
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from collections import Counter
 
 import numpy as np
 import pandas as pd
+from scipy.stats import wilcoxon
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.metrics import f1_score, roc_auc_score, root_mean_squared_error
 
@@ -33,11 +35,13 @@ from .improvements import (
     anomaly_scores,
     calibrate,
     classifier_zoo,
+    holm,
     objective_targets,
     regressor_zoo,
     simple_models,
     subset,
     to_task_level,
+    within_person_shift,
 )
 from .load import build_dataset
 
@@ -238,6 +242,33 @@ def stage_anomaly(calibration: str, level: str, modalities=("physio", "fused")) 
     return _save(rows, "anomaly")
 
 
+def stage_importance(calibration: str, level: str) -> pd.DataFrame:
+    """Most important features, judged within each person and without questionnaire labels.
+
+    For every subject: stressor mean minus rest mean per feature (subject_z units).
+    A feature matters if it shifts the same way in most people: median shift,
+    share of people with a positive shift, Wilcoxon signed-rank test, Holm-corrected.
+    """
+    ds = _data("fused", calibration, level)
+    shift = within_person_shift(ds.X, ds.meta)
+    rows = []
+    for col in shift.columns:
+        d = shift[col].dropna()
+        p = wilcoxon(d).pvalue if len(d) >= 10 and d.any() else np.nan
+        rows.append({"feature": col, "sensor": schema.modality_of(col), "n_subjects": len(d),
+                     "median_shift": d.median(), "q25": d.quantile(0.25), "q75": d.quantile(0.75),
+                     "share_up": (d > 0).mean(), "p": p})
+    df = pd.DataFrame(rows)
+    ok = df.p.notna()
+    df.loc[ok, "p_holm"] = holm(df.p[ok].to_numpy())
+    df = df.sort_values("median_shift", key=abs, ascending=False).reset_index(drop=True)
+    sig = df[df.p_holm < 0.05]
+    print(f"{len(shift)} subjects, {len(df)} features, {len(sig)} significant after Holm")
+    print(sig.groupby("sensor").size().sort_values(ascending=False).to_string())
+    print(df.head(15)[["feature", "sensor", "median_shift", "share_up", "p_holm"]].round(4).to_string())
+    return _save(df, "importance")
+
+
 _QUIET = ("UserWarning", "RuntimeWarning", "FutureWarning")
 
 
@@ -267,4 +298,6 @@ def run(stage: str, calibration: str = "rest_ref", level: str = "task", best: di
         return stage_objective(calibration, level)
     if stage == "anomaly":
         return stage_anomaly(calibration, level)
+    if stage == "importance":
+        return stage_importance(calibration, level)
     raise ValueError(stage)
