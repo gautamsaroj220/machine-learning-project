@@ -3,6 +3,7 @@
 **Final project report.** CS 4347.001 Machine Learning, Fall 2026, Dr. Jelena Tešić.
 
 Supporting files:
+- This report as a notebook, with code cells that load the results tables: [notebooks/07_final_report.ipynb](notebooks/07_final_report.ipynb). As a PDF: [docs/FinalReport.pdf](docs/FinalReport.pdf).
 - [Presentation slides](docs/Presentation.pdf), also available as a notebook: [notebooks/05_presentation.ipynb](notebooks/05_presentation.ipynb).
 - [Project proposal](docs/ProjectProposal.md) and [progress report](docs/ProgressReport.md).
 - [How to reproduce every number](#appendix-reproducing-the-results).
@@ -321,13 +322,6 @@ How to read figure 25:
 | 9 | Within-person feature importance (feedback) | Thu, Dec 3 | **Done** (§5.2, §6, notebook 06) |
 | 10 | Final report (this README and its PDF) | Thu, Dec 3 | **Done** |
 
-**Final-week plan.**
-
-| Task | Responsibility | Checkpoint |
-|---|---|---|
-| Proofread the report; rebuild the PDF if anything changes | Saroj Gautam | Fri, Dec 4 |
-| Upload the report (README and PDF), slides, notebooks, code and GitHub link to Canvas | Saroj Gautam | Before the Canvas deadline |
-
 **Future work.**
 - **Personal anomaly detection:** calibrate each person's own rest at the start of a shift, then flag live deviations. This is the label-free direction this project points to.
 - **Manual vs. cobot comparison:** a paired test of whether cobot work changes EDA or heart rate (planned milestone 2; not done).
@@ -360,7 +354,7 @@ How to read figure 25:
 - [x] EDA with visual and statistical findings (§4, `notebooks/01_eda.ipynb`)
 - [x] Baseline and improved methods and results (§5, §6, notebooks 02–04 and 06)
 - [x] Team contributions table (§7)
-- [x] Future and mitigation plans, milestones and final-week plan (§8)
+- [x] Future and mitigation plans, with milestones (§8)
 - [x] Slides (`docs/Presentation.pdf`, `notebooks/05_presentation.ipynb`), code (`src/`, `notebooks/`) and PDF ready for upload
 
 ---
@@ -397,6 +391,7 @@ Every command writes to `reports/tables/`. The notebooks read those tables and s
 | `04_objective_labels.ipynb` | T5 objective labels |
 | `05_presentation.ipynb` | Slides (`uv run jupyter nbconvert --to slides notebooks/05_presentation.ipynb`) |
 | `06_reformulation.ipynb` | T6 anomaly detection, T7 within-person feature importance, before/after chart (figures 23–25) |
+| `07_final_report.ipynb` | This report as a notebook (same text), with code cells loading the results tables |
 
 Rebuild a notebook with `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`.
 
