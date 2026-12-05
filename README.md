@@ -321,13 +321,6 @@ How to read figure 25:
 | 9 | Within-person feature importance (feedback) | Thu, Dec 3 | **Done** (§5.2, §6, notebook 06) |
 | 10 | Final report (this README and its PDF) | Thu, Dec 3 | **Done** |
 
-**Final-week plan.**
-
-| Task | Responsibility | Checkpoint |
-|---|---|---|
-| Proofread the report; rebuild the PDF if anything changes | Saroj Gautam | Fri, Dec 4 |
-| Upload the report (README and PDF), slides, notebooks, code and GitHub link to Canvas | Saroj Gautam | Before the Canvas deadline |
-
 **Future work.**
 - **Personal anomaly detection:** calibrate each person's own rest at the start of a shift, then flag live deviations. This is the label-free direction this project points to.
 - **Manual vs. cobot comparison:** a paired test of whether cobot work changes EDA or heart rate (planned milestone 2; not done).
@@ -360,7 +353,7 @@ How to read figure 25:
 - [x] EDA with visual and statistical findings (§4, `notebooks/01_eda.ipynb`)
 - [x] Baseline and improved methods and results (§5, §6, notebooks 02–04 and 06)
 - [x] Team contributions table (§7)
-- [x] Future and mitigation plans, milestones and final-week plan (§8)
+- [x] Future and mitigation plans, with milestones (§8)
 - [x] Slides (`docs/Presentation.pdf`, `notebooks/05_presentation.ipynb`), code (`src/`, `notebooks/`) and PDF ready for upload
 
 ---
