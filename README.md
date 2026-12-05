@@ -3,6 +3,7 @@
 **Final project report.** CS 4347.001 Machine Learning, Fall 2026, Dr. Jelena Tešić.
 
 Supporting files:
+- This report as a notebook, with code cells that load the results tables: [notebooks/07_final_report.ipynb](notebooks/07_final_report.ipynb). As a PDF: [docs/FinalReport.pdf](docs/FinalReport.pdf).
 - [Presentation slides](docs/Presentation.pdf), also available as a notebook: [notebooks/05_presentation.ipynb](notebooks/05_presentation.ipynb).
 - [Project proposal](docs/ProjectProposal.md) and [progress report](docs/ProgressReport.md).
 - [How to reproduce every number](#appendix-reproducing-the-results).
@@ -390,6 +391,7 @@ Every command writes to `reports/tables/`. The notebooks read those tables and s
 | `04_objective_labels.ipynb` | T5 objective labels |
 | `05_presentation.ipynb` | Slides (`uv run jupyter nbconvert --to slides notebooks/05_presentation.ipynb`) |
 | `06_reformulation.ipynb` | T6 anomaly detection, T7 within-person feature importance, before/after chart (figures 23–25) |
+| `07_final_report.ipynb` | This report as a notebook (same text), with code cells loading the results tables |
 
 Rebuild a notebook with `uv run jupyter nbconvert --to notebook --execute --inplace notebooks/<name>.ipynb`.
 
